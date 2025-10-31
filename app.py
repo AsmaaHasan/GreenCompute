@@ -47,6 +47,69 @@ if 'analyzer' not in st.session_state:
 if 'analysis_history' not in st.session_state:
     st.session_state.analysis_history = []
 
+def display_analysis_results(result, filename):
+    st.markdown("---")
+    st.subheader(f"📄 Analysis Results: {filename}")
+    
+    carbon_score = result['carbon_score']
+    rating, description = st.session_state.analyzer.get_efficiency_rating(carbon_score)
+    
+    col1, col2, col3 = st.columns([2, 1, 1])
+    
+    with col1:
+        st.markdown(f"### Carbon Score: {carbon_score}/100")
+        st.progress(carbon_score / 100)
+        
+        if carbon_score >= 75:
+            st.markdown(f'<p class="score-excellent">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
+        elif carbon_score >= 60:
+            st.markdown(f'<p class="score-good">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
+        elif carbon_score >= 40:
+            st.markdown(f'<p class="score-average">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<p class="score-poor">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
+    
+    with col2:
+        st.metric("Total Issues", len(result['issues']))
+        st.metric("Code Lines", result['metrics']['code_lines'])
+    
+    with col3:
+        high_issues = sum(1 for i in result['issues'] if i.severity == "high")
+        st.metric("High Severity", high_issues)
+        st.metric("Nested Loops", result['metrics']['nested_loops'])
+    
+    if result['issues']:
+        st.markdown("---")
+        st.subheader("🚨 Issues Found")
+        
+        for issue in sorted(result['issues'], key=lambda x: {'high': 0, 'medium': 1, 'low': 2}[x.severity]):
+            severity_color = {
+                'high': '🔴',
+                'medium': '🟡',
+                'low': '🟢'
+            }
+            
+            with st.expander(f"{severity_color[issue.severity]} Line {issue.line}: {issue.message}"):
+                st.write(f"**Category:** {issue.category}")
+                st.write(f"**Severity:** {issue.severity.upper()}")
+                st.write(f"**Suggestion:** {issue.suggestion}")
+    else:
+        st.success("✅ No issues found! Your code is energy efficient.")
+    
+    st.markdown("---")
+    st.subheader("📊 Code Metrics")
+    
+    metrics_df = pd.DataFrame([
+        {"Metric": "Total Lines", "Value": result['metrics']['total_lines']},
+        {"Metric": "Code Lines", "Value": result['metrics']['code_lines']},
+        {"Metric": "Nested Loops", "Value": result['metrics']['nested_loops']},
+        {"Metric": "Recursive Calls", "Value": result['metrics']['recursive_calls']},
+        {"Metric": "String Concatenations", "Value": result['metrics']['string_concatenations']},
+        {"Metric": "Complexity Score", "Value": result['metrics']['complexity_score']}
+    ])
+    
+    st.dataframe(metrics_df, width='stretch', hide_index=True)
+
 st.sidebar.title("🌱 GreenCompute")
 st.sidebar.markdown("### Carbon-Aware Software Intelligence")
 
@@ -526,69 +589,6 @@ elif page == "Analytics":
             width='stretch',
             hide_index=True
         )
-
-def display_analysis_results(result, filename):
-    st.markdown("---")
-    st.subheader(f"📄 Analysis Results: {filename}")
-    
-    carbon_score = result['carbon_score']
-    rating, description = st.session_state.analyzer.get_efficiency_rating(carbon_score)
-    
-    col1, col2, col3 = st.columns([2, 1, 1])
-    
-    with col1:
-        st.markdown(f"### Carbon Score: {carbon_score}/100")
-        st.progress(carbon_score / 100)
-        
-        if carbon_score >= 75:
-            st.markdown(f'<p class="score-excellent">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
-        elif carbon_score >= 60:
-            st.markdown(f'<p class="score-good">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
-        elif carbon_score >= 40:
-            st.markdown(f'<p class="score-average">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
-        else:
-            st.markdown(f'<p class="score-poor">Grade: {rating} - {description}</p>', unsafe_allow_html=True)
-    
-    with col2:
-        st.metric("Total Issues", len(result['issues']))
-        st.metric("Code Lines", result['metrics']['code_lines'])
-    
-    with col3:
-        high_issues = sum(1 for i in result['issues'] if i.severity == "high")
-        st.metric("High Severity", high_issues)
-        st.metric("Nested Loops", result['metrics']['nested_loops'])
-    
-    if result['issues']:
-        st.markdown("---")
-        st.subheader("🚨 Issues Found")
-        
-        for issue in sorted(result['issues'], key=lambda x: {'high': 0, 'medium': 1, 'low': 2}[x.severity]):
-            severity_color = {
-                'high': '🔴',
-                'medium': '🟡',
-                'low': '🟢'
-            }
-            
-            with st.expander(f"{severity_color[issue.severity]} Line {issue.line}: {issue.message}"):
-                st.write(f"**Category:** {issue.category}")
-                st.write(f"**Severity:** {issue.severity.upper()}")
-                st.write(f"**Suggestion:** {issue.suggestion}")
-    else:
-        st.success("✅ No issues found! Your code is energy efficient.")
-    
-    st.markdown("---")
-    st.subheader("📊 Code Metrics")
-    
-    metrics_df = pd.DataFrame([
-        {"Metric": "Total Lines", "Value": result['metrics']['total_lines']},
-        {"Metric": "Code Lines", "Value": result['metrics']['code_lines']},
-        {"Metric": "Nested Loops", "Value": result['metrics']['nested_loops']},
-        {"Metric": "Recursive Calls", "Value": result['metrics']['recursive_calls']},
-        {"Metric": "String Concatenations", "Value": result['metrics']['string_concatenations']},
-        {"Metric": "Complexity Score", "Value": result['metrics']['complexity_score']}
-    ])
-    
-    st.dataframe(metrics_df, width='stretch', hide_index=True)
 
 st.sidebar.markdown("---")
 st.sidebar.markdown("**About GreenCompute**")
